@@ -1,10 +1,7 @@
-const {token} = require("../config.json");
-const client = require('../client');
-
 module.exports = {
     name: 'shardDisconnect',
-    async execute() {
-        console.error(`Bot disconnected, trying to reconnect.`);
-        client.login(token)
+    async execute(event, shardId) {
+        // discord.js handles recoverable disconnects and retries itself.
+        console.error(`Discord shard ${shardId} disconnected with code ${event.code}`);
     },
 };

@@ -18,4 +18,7 @@ const rest = new REST({ version: '10' }).setToken(token);
 
 rest.put(Routes.applicationCommands(clientId), { body: commands })
     .then(() => console.log('Successfully registered application commands.'))
-    .catch(console.error);
+    .catch(error => {
+        console.error('Could not register application commands', error);
+        process.exitCode = 1;
+    });

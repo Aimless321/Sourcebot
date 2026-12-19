@@ -3,6 +3,11 @@
   "version": "1.0.0",
   "description": "Clan discord bot",
   "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node test/sourcebot.test.js",
+    "deploy-commands": "node deploy-commands.js"
+  },
   "author": "Aimless321",
   "license": "ISC",
   "dependencies": {

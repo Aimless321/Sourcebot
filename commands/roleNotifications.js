@@ -42,13 +42,13 @@ module.exports = {
 
         if (notificationModel) {
             notificationModel.message = content;
-            notificationModel.channel = channel.id;
+            notificationModel.channel = channel?.id ?? null;
             await notificationModel.save();
 
             return interaction.reply({content: 'Updated role notification', ephemeral: true});
         }
 
-        notificationModel = RoleNotification.build({role: role.id, message: content, channel: channel.id});
+        notificationModel = RoleNotification.build({role: role.id, message: content, channel: channel?.id ?? null});
         await notificationModel.save();
 
         return interaction.reply({content: 'Saved role notification', ephemeral: true});

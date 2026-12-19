@@ -6,7 +6,7 @@ const {token} = require('./config.json');
 const client = require('./client');
 const cron = require("node-cron");
 const {updateCostOverviews} = require("./modules/costs");
-const {cleanUpEvents, sendSignupReminders, sendRecruitNotifications} = require("./modules/scheduler");
+const {sendRecruitNotifications} = require("./modules/scheduler");
 
 client.commands = new Collection();
 const commandsPath = path.join(__dirname, 'commands');
@@ -42,23 +42,21 @@ const eventFiles = fs.readdirSync(eventsPath).filter(file => file.endsWith('.js'
 for (const file of eventFiles) {
     const filePath = path.join(eventsPath, file);
     const event = require(filePath);
-    if (event.once) {
-        client.once(event.name, (...args) => event.execute(...args));
-    } else {
-        client.on(event.name, (...args) => event.execute(...args));
-    }
+    const handle = (...args) => event.execute(...args).catch(error => {
+        console.error(`Failed to handle ${event.name}`, error);
+    });
+    if (event.once) client.once(event.name, handle);
+    else client.on(event.name, handle);
 }
 
-// Login to Discord with your client's token
-client.login(token).then(() => {
-    cleanUpEvents(client);
-    sendSignupReminders(client);
-    sendRecruitNotifications(client);
+client.once('ready', () => {
+    const notifyRecruits = () => sendRecruitNotifications(client).catch(console.error);
+    notifyRecruits();
+    cron.schedule('0 * * * *', notifyRecruits);
+    cron.schedule('*/15 * * * *', () => updateCostOverviews(client).catch(console.error));
 });
 
-
-cron.schedule('*/15 * * * *', async () => await updateCostOverviews(client));
-cron.schedule('0 * * * *', async () => await cleanUpEvents(client));
-cron.schedule('0 * * * *', async () => await sendSignupReminders(client));
-cron.schedule('0 * * * *', async () => await sendRecruitNotifications(client));
-// cron.schedule('0 10 * * *', async () => await scheduledDeploy(client, 'server1'));
+client.login(token).catch(error => {
+    console.error('Discord login failed', error);
+    process.exitCode = 1;
+});

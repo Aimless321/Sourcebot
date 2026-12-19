@@ -10,7 +10,11 @@ module.exports = {
             return;
         }
 
-        if (!handler) return;
+        if (!handler) {
+            // Old buttons outlive command registration, and Discord may cache old commands.
+            if (interaction.isAutocomplete()) return interaction.respond([]);
+            return interaction.reply({content: 'This feature is no longer available.', ephemeral: true});
+        }
 
         try {
             if (interaction.isAutocomplete()) {

@@ -38,7 +38,7 @@ async function claim(interaction) {
 
     }
 
-    if (voiceState.channel.members.has(vcModel.owner)) {
+    if (interaction.guild.voiceStates.cache.get(vcModel.owner)?.channelId === voiceState.channelId) {
         return interaction.reply({content: 'Owner is still in the channel', ephemeral: true});
     }
 

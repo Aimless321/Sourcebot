@@ -1,5 +1,5 @@
 module.exports = {
-    name: 'reconnecting',
+    name: 'shardReconnecting',
     async execute() {
         console.debug(`Reconnecting to discord`);
     },

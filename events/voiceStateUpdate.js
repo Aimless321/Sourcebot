@@ -2,27 +2,27 @@ const {VCGenerator, VC} = require('../models/');
 const {ChannelType} = require("discord-api-types/v10");
 const {musicBotId} = require("../config.json");
 
-async function removeEmptyVC(oldState, newState) {
+async function removeEmptyVC(oldState) {
     const channel = await VC.findByPk(oldState.channelId);
     if (channel === null) {
         return;
     }
 
     const oldChannel = oldState.channel;
-    const numMembers = oldChannel.members.size;
-    if (numMembers === 0) {
+    const occupied = oldState.guild.voiceStates.cache.some(state => state.channelId === oldState.channelId);
+    if (oldChannel && !occupied) {
         await oldChannel.delete();
         await channel.destroy();
     }
 }
 
-async function createNewVC(oldState, newState) {
+async function createNewVC(newState) {
     const channel = await VCGenerator.findByPk(newState.channelId);
     if (channel === null) {
         return;
     }
 
-    const owner = oldState.member;
+    const owner = newState.member ?? await newState.guild.members.fetch(newState.id);
 
     const vc = await newState.guild.channels.create({
         name: `${owner.displayName}'s channel`,
@@ -36,9 +36,8 @@ async function createNewVC(oldState, newState) {
     await vcModel.save();
 }
 
-async function changeAudioQuality(oldState, newState) {
-    const member = oldState.member;
-    if (member.id !== musicBotId) {
+async function changeAudioQuality(newState) {
+    if (newState.id !== musicBotId) {
         return;
     }
 
@@ -53,15 +52,16 @@ async function changeAudioQuality(oldState, newState) {
 module.exports = {
     name: 'voiceStateUpdate',
     async execute(oldState, newState) {
-        await removeEmptyVC(oldState, newState);
+        if (oldState.channelId === newState.channelId) return;
+        if (oldState.channelId) await removeEmptyVC(oldState);
 
         if (!newState.channelId) {
             return;
         }
 
         // Check if its a generator channel and make a new VC if yes
-        await createNewVC(oldState, newState);
+        await createNewVC(newState);
 
-        await changeAudioQuality(oldState, newState);
+        await changeAudioQuality(newState);
     },
 };
