@@ -9,3 +9,7 @@ credentials.json
 .idea
 
 dist
+
+.env.*
+!.env.example
+pm2.config.js

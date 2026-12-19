@@ -11,19 +11,26 @@
   "author": "Aimless321",
   "license": "ISC",
   "dependencies": {
-    "@discordjs/rest": "^1.6.0",
-    "@discordjs/voice": "^0.11.0",
-    "better-logging": "^5.0.0",
-    "compromise": "^14.8.2",
-    "discord-api-types": "^0.37.37",
-    "discord.js": "^14.8.0",
-    "node-cron": "^3.0.2",
-    "node-fetch-native": "^0.1.8",
-    "openai": "^4.83.0",
-    "sequelize": "^6.30.0",
-    "sqlite3": "^5.1.7"
+    "discord.js": "^14.28.1",
+    "node-cron": "^4.6.0",
+    "openai": "^7.80.0",
+    "sequelize": "^6.37.8",
+    "sqlite3": "^6.0.1"
   },
   "devDependencies": {
-    "sequelize-cli": "^6.6.0"
+    "sequelize-cli": "^6.6.5"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "overrides": {
+    "sequelize": {
+      "uuid": "^11.1.1"
+    },
+    "tar": "^8.1.10",
+    "js-beautify": {
+      "glob": "^15.0.9"
+    },
+    "minimatch": "^11.0.19"
   }
 }

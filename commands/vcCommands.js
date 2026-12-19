@@ -1,88 +1,78 @@
-const {SlashCommandBuilder} = require('discord.js');
-const {ChannelType} = require('discord-api-types/v10');
+const {SlashCommandBuilder, ChannelType} = require('discord.js');
 const {VCGenerator, VC} = require('../models');
-const {discordAdminRoleId} = require('../config.json');
 
-async function memberOwnsTheirChannel(interaction) {
+async function ownedChannel(interaction) {
     const member = interaction.member;
     const voiceState = member.voice;
 
-    if (!voiceState.channel) {
-        interaction.reply({content: 'You\'re not currently in a voice channel', ephemeral: true});
+    const channel = voiceState.channel;
+    if (!channel) {
+        await interaction.editReply({content: 'You\'re not currently in a voice channel'});
         return false;
     }
 
     const vcModel = await VC.findByPk(voiceState.channelId);
-    if (!vcModel || vcModel.owner !== member.id) {
-        interaction.reply({content: 'You\'re not the owner of your current channel', ephemeral: true});
+    if (!vcModel || vcModel.owner !== member.id || member.voice.channelId !== channel.id) {
+        await interaction.editReply({content: 'You\'re not the owner of your current channel'});
         return false;
     }
 
-    return true;
+    return channel;
 }
 
 async function claim(interaction) {
     const voiceState = interaction.member.voice;
 
     if (!voiceState.channel) {
-        return interaction.reply({content: 'You\'re not currently in a voice channel', ephemeral: true});
+        return interaction.editReply({content: 'You\'re not currently in a voice channel'});
     }
 
     const vcModel = await VC.findByPk(voiceState.channelId);
     if (!vcModel) {
-        return interaction.reply({content: 'Invalid voice channel to claim', ephemeral: true});
+        return interaction.editReply({content: 'Invalid voice channel to claim'});
     }
 
     if (vcModel.owner === interaction.member.id) {
-        return interaction.reply({content: 'You\'re already the owner of this channel', ephemeral: true});
+        return interaction.editReply({content: 'You\'re already the owner of this channel'});
 
     }
 
-    if (interaction.guild.voiceStates.cache.get(vcModel.owner)?.channelId === voiceState.channelId) {
-        return interaction.reply({content: 'Owner is still in the channel', ephemeral: true});
+    if (interaction.member.voice.channelId !== vcModel.id) {
+        return interaction.editReply('You changed channels. Try again.');
+    }
+    if (interaction.guild.voiceStates.cache.get(vcModel.owner)?.channelId === vcModel.id) {
+        return interaction.editReply({content: 'Owner is still in the channel'});
     }
 
-    vcModel.owner = interaction.member.id;
-    await vcModel.save();
-    return interaction.reply({content: 'Succesfully claimed the channel', ephemeral: true});
+    const [claimed] = await VC.update({owner: interaction.member.id}, {where: {id: vcModel.id, owner: vcModel.owner}});
+    return interaction.editReply(claimed ? 'Successfully claimed the channel.' : 'The owner changed. Try again.');
 }
 
 
 async function rename(interaction) {
-    if(!await memberOwnsTheirChannel(interaction)) {
-        return;
-    }
-
-    const voiceState = interaction.member.voice;
+    const channel = await ownedChannel(interaction);
+    if (!channel) return;
     const newName = interaction.options.getString('name');
-    await voiceState.channel.setName(newName);
+    await channel.setName(newName);
 
-    return interaction.reply({content: 'Channel has been renamed', ephemeral: true});
+    return interaction.editReply({content: 'Channel has been renamed'});
 }
 
 async function limit(interaction) {
-    if(!await memberOwnsTheirChannel(interaction)) {
-        return;
-    }
-
-    const voiceState = interaction.member.voice;
+    const channel = await ownedChannel(interaction);
+    if (!channel) return;
     const limit = interaction.options.getInteger('limit')
 
     if (limit < 0 || limit > 99) {
-        return interaction.reply({content: 'Limit has to be between 0 and 99'});
+        return interaction.editReply({content: 'Limit has to be between 0 and 99'});
     }
 
-    await voiceState.channel.setUserLimit(limit);
+    await channel.setUserLimit(limit);
 
-    return interaction.reply({content: `Updated limit to ${limit}`, ephemeral: true});
+    return interaction.editReply({content: `Updated limit to ${limit}`});
 }
 
 async function generate(interaction) {
-    const member = interaction.member;
-    if (!member.roles.cache.has(discordAdminRoleId)) {
-        return interaction.reply({content: 'You don\'t have permission for this command', ephemeral: true})
-    }
-
     const name = interaction.options.getString('name');
 
     const channel = await interaction.guild.channels.create({
@@ -99,7 +89,7 @@ async function generate(interaction) {
     const vcGenModel = VCGenerator.build({id: vc.id, name, parentId: channel.id})
     await vcGenModel.save();
 
-    return interaction.reply({content: `Creating vc generator with ${name}. id ${vc.id}`, ephemeral: true});
+    return interaction.editReply({content: `Creating vc generator with ${name}. id ${vc.id}`});
 }
 
 module.exports = {
@@ -115,13 +105,13 @@ module.exports = {
             subcommand
                 .setName('rename')
                 .setDescription('Rename your voice channel')
-                .addStringOption(option => option.setName('name').setDescription('New name for your voice channel'))
+                .addStringOption(option => option.setName('name').setDescription('New name for your voice channel').setRequired(true).setMaxLength(100))
         )
         .addSubcommand(subcommand =>
             subcommand
                 .setName('limit')
                 .setDescription('Set a limit on your voice channel')
-                .addIntegerOption(option => option.setName('limit').setDescription('Amount of people'))
+                .addIntegerOption(option => option.setName('limit').setDescription('Amount of people').setRequired(true).setMinValue(0).setMaxValue(99))
         )
         .addSubcommand(subcommand =>
             subcommand
@@ -141,6 +131,6 @@ module.exports = {
                 return await generate(interaction);
         }
 
-        return interaction.reply({content: 'Invalid command, use one of the subcommands', ephemeral: true});
+        return interaction.editReply({content: 'Invalid command, use one of the subcommands'});
     },
 };

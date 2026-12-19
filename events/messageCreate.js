@@ -1,11 +1,11 @@
 const {MessageType} = require('discord.js');
-const {threadedChannels, newDiscordMemberChannelId} = require('../config.json');
+const {guildId, threadedChannels, newDiscordMemberChannelId} = require('../config');
 const {generateJoinMessage} = require('../modules/AIReply');
 
 module.exports = {
     name: 'messageCreate',
     async execute(message) {
-        if (!message.guild || message.author.bot) return;
+        if (message.guild?.id !== guildId || message.author.bot) return;
 
         const displayName = message.member?.displayName ?? message.author.username;
         if (message.type === MessageType.UserJoin) {

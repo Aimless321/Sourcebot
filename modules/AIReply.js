@@ -1,4 +1,4 @@
-const { chatGPTApiKey } = require("../config.json");
+const { chatGPTApiKey } = require('../config');
 const { OpenAI } = require("openai");
 
 const openai = new OpenAI({

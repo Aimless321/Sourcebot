@@ -1,23 +1,7 @@
-const {patreonId, patreonUrl, patreonKey} = require("../config.json");
-const fetch = require("node-fetch-native");
-const {Contribution, Cost, CostOverview} = require("../models");
-const sequelize = require("sequelize");
-const {EmbedBuilder, ActionRowBuilder, ButtonBuilder} = require("discord.js");
-const {ButtonStyle} = require("discord-api-types/v10");
-const client = require("../client");
-
-function progressBar(value, maxValue, size) {
-    const percentage = value / maxValue; // Calculate the percentage of the bar
-    const progress = Math.round((size * percentage)); // Calculate the number of square caracters to fill the progress side.
-    const emptyProgress = size - progress < 0 ? 0 : size - progress; // Calculate the number of dash caracters to fill the empty progress side.
-
-    const progressText = '▇'.repeat(progress); // Repeat is creating a string with progress * caracters in it
-    const emptyProgressText = '—'.repeat(emptyProgress); // Repeat is creating a string with empty progress * caracters in it
-    const percentageText = Math.round(percentage * 100) + '%'; // Displaying the percentage of the bar
-
-    // Creating the bar
-    return '```[' + progressText + emptyProgressText + '] ' + percentageText + '```';
-}
+const {patreonUrl, guildId} = require('../config');
+const {Cost, CostOverview} = require('../models');
+const {EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle} = require('discord.js');
+const {reportError} = require('./errors');
 
 async function getCostsEmbed() {
     const costs = await Cost.findAll({order: [["amount", "DESC"]]});
@@ -72,14 +56,17 @@ module.exports = {
     async updateCostOverviews(client) {
         console.info('Updating cost overviews');
 
-        const overviews = await CostOverview.findAll();
-
+        const overviews = await CostOverview.findAll({where: {guildId}});
+        if (!overviews.length) return;
+        const embed = await getCostsEmbed();
         for (const overview of overviews) {
-            const channel = await client.channels.fetch(overview.channelId);
-            const message = await channel.messages.fetch(overview.messageId);
-
-            const costsEmbed = await getCostsEmbed();
-            await message.edit(costsEmbed);
+            try {
+                const channel = await client.channels.fetch(overview.channelId);
+                const message = await channel.messages.fetch(overview.messageId);
+                await message.edit(embed);
+            } catch (error) {
+                reportError(`Could not update cost overview ${overview.id}, will retry`, error);
+            }
         }
     }
-}
+};

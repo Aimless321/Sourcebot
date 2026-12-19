@@ -1,6 +1,8 @@
 const {AuditLogEvent} = require('discord.js');
 const {RoleNotification, Recruit} = require('../models');
-const {roleNotificationConfirmationChannel, timeoutRoleId, recruitRoleId} = require('../config.json');
+const {roleMessage} = require('../modules/roleMessage');
+const {reportError} = require('../modules/errors');
+const {guildId, roleNotificationConfirmationChannel, timeoutRoleId, recruitRoleId} = require('../config');
 const {generateRecruitWelcome, generateMemberWelcome} = require('../modules/AIReply');
 
 async function handleTimeout(member) {
@@ -11,10 +13,10 @@ async function handleTimeout(member) {
 async function notifyMember(member, role, model) {
     let sent = false;
     try {
-        await member.send(JSON.parse(model.message));
+        await member.send(roleMessage(model.message));
         sent = true;
     } catch (error) {
-        console.error(`Could not DM ${member.id} for role ${role.id}`, error);
+        reportError(`Could not DM ${member.id} for role ${role.id}`, error);
     }
 
     const channel = await member.guild.channels.fetch(roleNotificationConfirmationChannel);
@@ -47,7 +49,7 @@ async function announceRole(member, role, channelId) {
 module.exports = {
     name: 'guildAuditLogEntryCreate',
     async execute(entry, guild) {
-        if (entry.action !== AuditLogEvent.MemberRoleUpdate || !entry.targetId) return;
+        if (guild.id !== guildId || entry.action !== AuditLogEvent.MemberRoleUpdate || !entry.targetId) return;
 
         // Discord puts both $add and $remove role arrays in new_value (change.new).
         const added = new Set();
@@ -89,6 +91,8 @@ module.exports = {
             tasks.push(notifyMember(member, role, model));
             if (model.channel) tasks.push(announceRole(member, role, model.channel));
         }
-        await Promise.all(tasks);
+        for (const result of await Promise.allSettled(tasks)) {
+            if (result.status === 'rejected') reportError(`Role action failed for entry ${entry.id}`, result.reason);
+        }
     },
 };

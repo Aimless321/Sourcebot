@@ -1,6 +1,6 @@
 const {VCGenerator, VC} = require('../models/');
-const {ChannelType} = require("discord-api-types/v10");
-const {musicBotId} = require("../config.json");
+const {ChannelType} = require('discord.js');
+const {guildId, musicBotId} = require('../config');
 
 async function removeEmptyVC(oldState) {
     const channel = await VC.findByPk(oldState.channelId);
@@ -52,6 +52,7 @@ async function changeAudioQuality(newState) {
 module.exports = {
     name: 'voiceStateUpdate',
     async execute(oldState, newState) {
+        if (newState.guild.id !== guildId) return;
         if (oldState.channelId === newState.channelId) return;
         if (oldState.channelId) await removeEmptyVC(oldState);
 

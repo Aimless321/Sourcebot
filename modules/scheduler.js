@@ -1,11 +1,13 @@
 const {Recruit} = require('../models');
 const {Op} = require('sequelize');
-const {recruitmentAdminChannel, recruitRoleId} = require('../config.json');
+const {reportError} = require('./errors');
+const {guildId, recruitmentAdminChannel, recruitRoleId} = require('../config');
 const {EmbedBuilder, RESTJSONErrorCodes} = require('discord.js');
 
 async function sendRecruitNotifications(client) {
     const recruits = await Recruit.findAll({
         where: {
+            guildId,
             periodEnd: {[Op.lte]: new Date()},
             notificationSent: false
         }
@@ -16,8 +18,11 @@ async function sendRecruitNotifications(client) {
             const guild = await client.guilds.fetch(recruit.guildId);
             if (!guild.roles.cache.has(recruitRoleId)) continue;
             // A role removal or departure while offline won't be in the member cache.
-            const member = await guild.members.fetch({user: recruit.discordId, force: true});
-            if (!member.roles.cache.has(recruitRoleId)) {
+            const member = await guild.members.fetch({user: recruit.discordId, force: true}).catch(error => {
+                if (error.code === RESTJSONErrorCodes.UnknownMember) return null;
+                throw error;
+            });
+            if (!member || !member.roles.cache.has(recruitRoleId)) {
                 await recruit.destroy();
                 continue;
             }
@@ -30,11 +35,7 @@ async function sendRecruitNotifications(client) {
             await adminChannel.send({embeds: [embed]});
             await recruit.update({notificationSent: true});
         } catch (error) {
-            if (error.code === RESTJSONErrorCodes.UnknownMember) {
-                await recruit.destroy();
-            } else {
-                console.error(`Could not process recruit ${recruit.discordId}, will retry`, error);
-            }
+            reportError(`Could not process recruit ${recruit.discordId}, will retry`, error);
         }
     }
 }

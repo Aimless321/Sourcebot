@@ -1,0 +1,13 @@
+{
+  "guildId": "",
+  "clientId": "",
+  "adminRoleId": "",
+  "recruitRoleId": "",
+  "roleNotificationConfirmationChannel": "",
+  "recruitmentAdminChannel": "",
+  "newDiscordMemberChannelId": "",
+  "threadedChannels": [],
+  "musicBotId": "",
+  "timeoutRoleId": null,
+  "patreonUrl": "https://www.patreon.com/CircleGaming"
+}

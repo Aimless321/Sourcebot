@@ -1,0 +1,5 @@
+{
+  "development": {"dialect": "sqlite", "storage": "dev.db", "logging": false},
+  "test": {"dialect": "sqlite", "storage": ":memory:", "logging": false},
+  "production": {"dialect": "sqlite", "storage": "prod.db", "logging": false}
+}

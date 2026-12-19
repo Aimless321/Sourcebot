@@ -1,6 +1,7 @@
-const {PermissionFlagsBits, SystemChannelFlagsBitField} = require('discord.js');
+const {Events, RESTJSONErrorCodes, PermissionFlagsBits, SystemChannelFlagsBitField} = require('discord.js');
 const {VC, CostOverview} = require('../models');
-const {recruitRoleId, timeoutRoleId} = require('../config.json');
+const {reportError} = require('../modules/errors');
+const {guildId, recruitRoleId, timeoutRoleId} = require('../config');
 
 function checkMemberAutomations(guild) {
     if (!guild.available) return;
@@ -23,49 +24,35 @@ function checkMemberAutomations(guild) {
 }
 
 module.exports = {
-    name: 'ready',
+    name: Events.ClientReady,
     once: true,
     async execute(client) {
         console.info(`Ready! Logged in as ${client.user.tag}`);
-        client.guilds.cache.forEach(checkMemberAutomations);
+        const guild = client.guilds.cache.get(guildId);
+        if (!guild?.available) {
+            console.warn('Configured server unavailable. Skipping startup cleanup.');
+            return;
+        }
+        checkMemberAutomations(guild);
 
-        const VCs = await VC.findAll();
-        let numClean = 0;
-
-        for (const vc of VCs) {
+        for (const vc of await VC.findAll()) {
             try {
-                await client.channels.fetch(vc.id)
-            } catch(e) {
-                if (e.rawError.message !== "Unknown Channel") {
-                    continue;
-                }
-
-                await vc.destroy();
-                numClean++;
+                await guild.channels.fetch(vc.id, {force: true});
+            } catch (error) {
+                if (error.code === RESTJSONErrorCodes.UnknownChannel) await vc.destroy();
+                else reportError(`Could not verify voice channel ${vc.id}`, error);
             }
         }
 
-        console.info(`Cleaned ${numClean} VC models`);
-
-
-        const overviews = await CostOverview.findAll();
-
-        for (const overview of overviews) {
-            let channel;
+        for (const overview of await CostOverview.findAll({where: {guildId}})) {
             try {
-                channel = await client.channels.fetch(overview.channelId);
-            } catch(e) {
-                if (e.rawError.message === "Unknown Channel") {
-                    await overview.destroy();
-                    continue;
-                }
-            }
-
-            try {
+                const channel = await guild.channels.fetch(overview.channelId, {force: true});
                 await channel.messages.fetch(overview.messageId);
-            } catch(e) {
-                if (e.rawError.message === "Unknown Message") {
+            } catch (error) {
+                if ([RESTJSONErrorCodes.UnknownChannel, RESTJSONErrorCodes.UnknownMessage].includes(error.code)) {
                     await overview.destroy();
+                } else {
+                    reportError(`Could not verify cost overview ${overview.id}`, error);
                 }
             }
         }
